@@ -228,6 +228,13 @@
     <string name="arch_shape_title" msgid="2213843822192871318">"アーチ"</string>
     <string name="morrowa_transparent_item_enable">透明化</string>
     <string name="morrowa_transparent_item_disable">透明解除</string>
+    <!-- Morrowa アプリロック -->
+    <string name="morrowa_app_lock_enable">鍵をかける</string>
+    <string name="morrowa_app_lock_disable">鍵を外す</string>
+    <string name="morrowa_app_lock_auth_title">本人確認</string>
+    <string name="morrowa_app_lock_no_keyguard">アプリの鍵を使うには、端末の設定で画面ロックを設定してください</string>
+    <string name="morrowa_app_lock_locked_toast">鍵をかけました</string>
+    <string name="morrowa_app_lock_unlocked_toast">鍵を外しました</string>
     <!-- Morrowa App Drawer 編集モード v2 -->
     <string name="morrowa_drawer_edit">ドロワーを編集</string>
     <string name="morrowa_drawer_edit_title">ドロワーの編集</string>

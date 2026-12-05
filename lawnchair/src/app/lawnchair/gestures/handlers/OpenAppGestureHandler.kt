@@ -7,6 +7,7 @@ import android.os.UserHandle
 import androidx.core.content.getSystemService
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.util.ComponentKeySerializer
+import app.morrowa.MorrowaAppLockController
 import app.lawnchair.util.IntentSerializer
 import app.lawnchair.util.UserHandlerSerializer
 import com.android.launcher3.util.ComponentKey
@@ -22,12 +23,15 @@ class OpenAppGestureHandler(
         when (target) {
             is OpenAppTarget.App -> {
                 val key = target.key
-                launcher.getSystemService<LauncherApps>()?.startMainActivity(
-                    key.componentName,
-                    key.user,
-                    null,
-                    null,
-                )
+                // Morrowa app lock: this path bypasses startActivitySafely, gate it here.
+                MorrowaAppLockController.launchWithAuthIfNeeded(launcher, key.componentName.packageName) {
+                    launcher.getSystemService<LauncherApps>()?.startMainActivity(
+                        key.componentName,
+                        key.user,
+                        null,
+                        null,
+                    )
+                }
             }
 
             is OpenAppTarget.Shortcut -> Unit

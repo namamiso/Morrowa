@@ -435,9 +435,17 @@ public class ItemClickHandler {
                 intent.setPackage(null);
             }
             if ((si.options & WorkspaceItemInfo.FLAG_START_FOR_RESULT) != 0) {
-                launcher.startActivityForResult(item.getIntent(), 0);
-                InstanceId instanceId = new InstanceIdSequence().newInstanceId();
-                launcher.logAppLaunch(launcher.getStatsLogManager(), item, instanceId);
+                // Morrowa app lock: this path bypasses startActivitySafely, gate it here.
+                Intent resultIntent = item.getIntent();
+                String targetPackage = resultIntent.getComponent() != null
+                        ? resultIntent.getComponent().getPackageName()
+                        : resultIntent.getPackage();
+                app.morrowa.MorrowaAppLockController.launchWithAuthIfNeeded(
+                        launcher, targetPackage, () -> {
+                            launcher.startActivityForResult(resultIntent, 0);
+                            InstanceId instanceId = new InstanceIdSequence().newInstanceId();
+                            launcher.logAppLaunch(launcher.getStatsLogManager(), item, instanceId);
+                        });
                 return;
             }
         }

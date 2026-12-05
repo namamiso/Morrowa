@@ -10,6 +10,7 @@ import app.lawnchair.search.adapter.MARKET_STORE
 import app.lawnchair.search.adapter.START_PAGE
 import app.lawnchair.search.adapter.SearchTargetCompat
 import app.lawnchair.search.adapter.WEB_SUGGESTION
+import app.morrowa.MorrowaAppLockController
 import com.android.app.search.LayoutType
 
 sealed interface SearchResultView {
@@ -47,8 +48,12 @@ sealed interface SearchResultView {
     }
 
     fun handleSearchTargetClick(context: Context, searchTargetIntent: Intent) {
-        searchTargetIntent.resolveActivity(context.packageManager)?.let {
-            context.startActivity(searchTargetIntent)
+        searchTargetIntent.resolveActivity(context.packageManager)?.let { component ->
+            // Morrowa app lock: this path bypasses startActivitySafely, gate on the
+            // resolved target package.
+            MorrowaAppLockController.launchWithAuthIfNeeded(context, component.packageName) {
+                context.startActivity(searchTargetIntent)
+            }
         } ?: run {
             Toast.makeText(context, "No app found to handle this action", Toast.LENGTH_SHORT).show()
         }

@@ -51,6 +51,7 @@ import app.lawnchair.util.getThemedIconPacksInstalled
 import app.lawnchair.util.unsafeLazy
 import app.lawnchair.views.LawnchairFloatingSurfaceView
 import app.morrowa.AlarmScheduler
+import app.morrowa.MorrowaAppLockController
 import app.morrowa.MorrowaPage
 import app.morrowa.MorrowaPageController
 import app.morrowa.MorrowaTransparentItemController
@@ -298,6 +299,20 @@ class LawnchairLauncher : QuickstepLauncher() {
         super.onNewIntent(intent)
     }
 
+    // Morrowa app lock: every launcher-internal launch path (workspace, dock, folders,
+    // drawer, search results, predictions, deep shortcuts) funnels through here.
+    override fun startActivitySafely(v: View?, intent: Intent?, item: ItemInfo?): RunnableList? {
+        val packageName = intent?.component?.packageName ?: intent?.`package`
+        if (packageName != null && MorrowaAppLockController.shouldAuthenticate(this, packageName)) {
+            // Re-entry after auth passes because the session now contains the package.
+            MorrowaAppLockController.launchWithAuthIfNeeded(this, packageName) {
+                startActivitySafely(v, intent, item)
+            }
+            return null
+        }
+        return super.startActivitySafely(v, intent, item)
+    }
+
     override fun collectStateHandlers(out: MutableList<StateHandler<LauncherState>>) {
         super.collectStateHandlers(out)
         out.add(SearchBarStateHandler(this))
@@ -309,7 +324,11 @@ class LawnchairLauncher : QuickstepLauncher() {
             Stream.of(LawnchairShortcut.UNINSTALL, LawnchairShortcut.CUSTOMIZE),
             Stream.concat(
                 // Morrowa v2 P2: App Drawer edit mode entry (gated to drawer popups in the factory).
-                Stream.of(LawnchairShortcut.TRANSPARENT_TOGGLE, LawnchairShortcut.EDIT_DRAWER),
+                Stream.of(
+                    LawnchairShortcut.TRANSPARENT_TOGGLE,
+                    LawnchairShortcut.EDIT_DRAWER,
+                    LawnchairShortcut.APP_LOCK_TOGGLE,
+                ),
                 if (LawnchairApp.isRecentsEnabled) {
                     Stream.of(LawnchairShortcut.PAUSE_APPS)
                 } else {

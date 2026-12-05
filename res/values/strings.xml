@@ -161,6 +161,13 @@
     <string name="widget_cell_tap_to_hide_add_button_label">Hide add button</string>
     <string name="morrowa_transparent_item_enable">Make transparent</string>
     <string name="morrowa_transparent_item_disable">Show icon</string>
+    <!-- Morrowa app lock -->
+    <string name="morrowa_app_lock_enable">Lock app</string>
+    <string name="morrowa_app_lock_disable">Unlock app</string>
+    <string name="morrowa_app_lock_auth_title">Verify it\'s you</string>
+    <string name="morrowa_app_lock_no_keyguard">Set up a screen lock in device settings to use app lock</string>
+    <string name="morrowa_app_lock_locked_toast">App locked</string>
+    <string name="morrowa_app_lock_unlocked_toast">App unlocked</string>
     <!-- Morrowa App Drawer edit mode v2 (docs/Morrowa_AppDrawer_編集モードv2_要件設計.md) -->
     <string name="morrowa_drawer_edit">Edit drawer</string>
     <string name="morrowa_drawer_edit_title">Edit App Drawer</string>

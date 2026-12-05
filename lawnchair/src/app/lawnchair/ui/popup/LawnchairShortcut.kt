@@ -21,6 +21,7 @@ import app.lawnchair.LawnchairLauncher
 import app.lawnchair.override.CustomizeAppDialog
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.views.ComposeBottomSheet
+import app.morrowa.MorrowaAppLockController
 import app.morrowa.MorrowaTransparentItemController
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.LauncherState
@@ -93,6 +94,17 @@ class LawnchairShortcut {
             PauseApps(activity, itemInfo, originalView)
         }
 
+        // Morrowa app lock (docs/Morrowa_議事録_アプリロック_2026-12-06.md): lock/unlock entry on
+        // app icon popups. Label reflects the current state; toggling always re-authenticates.
+        val APP_LOCK_TOGGLE: SystemShortcut.Factory<LawnchairLauncher> =
+            SystemShortcut.Factory { activity, itemInfo, originalView ->
+                if (itemInfo !is ModelAppInfo && itemInfo.itemType != ITEM_TYPE_APPLICATION) {
+                    return@Factory null
+                }
+                val packageName = itemInfo.targetPackage ?: return@Factory null
+                AppLockToggle(activity, itemInfo, originalView, packageName)
+            }
+
         val TRANSPARENT_TOGGLE: SystemShortcut.Factory<LawnchairLauncher> =
             SystemShortcut.Factory { activity, itemInfo, originalView ->
                 if (PreferenceManager2.getInstance(activity).lockHomeScreen.firstBlocking()) {
@@ -132,6 +144,41 @@ class LawnchairShortcut {
         override fun onClick(view: View) {
             AbstractFloatingView.closeAllOpenViews(launcher)
             app.lawnchair.allapps.edit.DrawerEditOverlay.show(launcher)
+        }
+    }
+
+    class AppLockToggle(
+        private val launcher: LawnchairLauncher,
+        itemInfo: ItemInfo,
+        originalView: View,
+        private val packageName: String,
+    ) : SystemShortcut<LawnchairLauncher>(
+        if (MorrowaAppLockController.isLocked(launcher, packageName)) {
+            R.drawable.ic_lock_open
+        } else {
+            R.drawable.ic_lock
+        },
+        if (MorrowaAppLockController.isLocked(launcher, packageName)) {
+            R.string.morrowa_app_lock_disable
+        } else {
+            R.string.morrowa_app_lock_enable
+        },
+        launcher,
+        itemInfo,
+        originalView,
+        false,
+    ) {
+        override fun onClick(view: View) {
+            AbstractFloatingView.closeAllOpenViews(launcher)
+            val lock = !MorrowaAppLockController.isLocked(launcher, packageName)
+            MorrowaAppLockController.requestAuth(launcher) {
+                MorrowaAppLockController.setLocked(launcher, packageName, lock)
+                Toast.makeText(
+                    launcher,
+                    if (lock) R.string.morrowa_app_lock_locked_toast else R.string.morrowa_app_lock_unlocked_toast,
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
         }
     }
 

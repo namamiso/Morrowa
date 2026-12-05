@@ -762,6 +762,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     }
 
     public void ensureMorrowaWorkspacePages() {
+        removeGhostWidgetBlankScreens();
         ensureWidgetBlankScreen();
         CellLayout habitScreen = ensureMorrowaScreen(MORROWA_HABIT_SCREEN_ID, MorrowaPage.HABIT);
         CellLayout todoScreen = ensureMorrowaScreen(MORROWA_TODO_SCREEN_ID, MorrowaPage.TODO);
@@ -786,6 +787,44 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             }
         }
         return screen;
+    }
+
+    /**
+     * Removes duplicate empty Widget Blank candidates. A stale id left in
+     * WORKSPACE_SCREEN_ORDER is resurrected as an empty screen on every bind
+     * (WorkspaceData.mergeWorkspaceScreens); it then steals the WIDGET_BLANK mapping from
+     * the real page and the Morrowa page sync snaps the user away from it. Runs before
+     * ensureWidgetBlankScreen so the subsequent persistCurrentScreenOrderSync also heals
+     * the persisted order.
+     */
+    private void removeGhostWidgetBlankScreens() {
+        IntArray emptyScreens = new IntArray();
+        boolean hasNonEmptyRegularScreen = false;
+        for (int i = 0; i < mScreenOrder.size(); i++) {
+            int screenId = mScreenOrder.get(i);
+            if (screenId == FIRST_SCREEN_ID || isMorrowaScreen(screenId)
+                    || isExtraEmptyScreen(screenId)) {
+                continue;
+            }
+            CellLayout screen = mWorkspaceScreens.get(screenId);
+            if (screen != null && screen.getShortcutsAndWidgets().getChildCount() > 0) {
+                hasNonEmptyRegularScreen = true;
+            } else {
+                emptyScreens.add(screenId);
+            }
+        }
+
+        // With no non-empty regular screen, the first empty one IS the Widget Blank page.
+        int firstRemovable = hasNonEmptyRegularScreen ? 0 : 1;
+        for (int i = firstRemovable; i < emptyScreens.size(); i++) {
+            int screenId = emptyScreens.get(i);
+            CellLayout screen = mWorkspaceScreens.get(screenId);
+            mWorkspaceScreens.remove(screenId);
+            mScreenOrder.removeValue(screenId);
+            if (screen != null) {
+                removeView(screen);
+            }
+        }
     }
 
     private void ensureWidgetBlankScreen() {

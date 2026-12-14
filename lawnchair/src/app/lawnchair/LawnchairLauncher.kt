@@ -18,6 +18,7 @@ package app.lawnchair
 
 import android.animation.AnimatorSet
 import android.app.ActivityOptions
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.RectF
@@ -530,6 +531,21 @@ class LawnchairLauncher : QuickstepLauncher() {
         super.onResume()
         restartIfPending()
         handleMorrowaPageIntent(intent)
+
+        // Morrowa app lock: the watchdog service can't start activities from the background,
+        // so it bounces HOME leaving the locked package behind; pick it up here and run the
+        // normal auth-then-launch flow. Auth success re-opens the app's existing task.
+        // The SCREEN_OFF bounce can resume us behind the keyguard; prompting there would fail
+        // under the lock screen, so leave the marker for the post-unlock resume instead.
+        if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true) {
+            MorrowaAppLockController.consumePendingAuthPackage()?.let { pkg ->
+                MorrowaAppLockController.launchWithAuthIfNeeded(this, pkg) {
+                    packageManager.getLaunchIntentForPackage(pkg)
+                        ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        ?.let { runCatching { startActivity(it) } }
+                }
+            }
+        }
 
         dragLayer.viewTreeObserver.addOnDrawListener(
             object : ViewTreeObserver.OnDrawListener {

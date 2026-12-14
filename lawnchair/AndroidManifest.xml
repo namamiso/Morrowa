@@ -20,6 +20,9 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Morrowa app lock: the sleep cover must sit BELOW the keyguard (TYPE_APPLICATION_OVERLAY);
+         the permissionless accessibility overlay draws above it and would blanket the lock screen. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -164,6 +167,21 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- Morrowa app lock watchdog: gates locked apps resumed through paths the launcher
+             never sees (Recents, screen-on). Reads no window content. -->
+        <service
+            android:name="app.morrowa.MorrowaAppLockWatchdogService"
+            android:exported="false"
+            android:label="@string/morrowa_app_lock_watchdog_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/morrowa_app_lock_watchdog_config" />
         </service>
 
         <provider

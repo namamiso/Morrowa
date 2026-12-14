@@ -1,5 +1,6 @@
 package app.morrowa
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -10,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ResultReceiver
+import android.view.accessibility.AccessibilityManager
 import androidx.core.content.ContextCompat
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -25,6 +27,10 @@ object MorrowaAppLockController {
 
     private val sessionAuthenticated = mutableSetOf<String>()
     private val receiverRegistered = AtomicBoolean(false)
+
+    /** Set by the watchdog service, consumed by LawnchairLauncher.onResume. */
+    @Volatile
+    private var pendingAuthPackage: String? = null
 
     @JvmStatic
     fun isLocked(context: Context, packageName: String?): Boolean =
@@ -63,6 +69,43 @@ object MorrowaAppLockController {
             synchronized(sessionAuthenticated) { sessionAuthenticated.add(packageName!!) }
             launch.run()
         }
+    }
+
+    /**
+     * Watchdog path: remembers [packageName] as needing authentication and returns true when
+     * the caller should bounce to HOME. False while the same package is already pending, so a
+     * stream of window events during the HOME transition fires the global action only once.
+     */
+    @JvmStatic
+    fun notePendingAuthIfNeeded(context: Context, packageName: String?): Boolean {
+        if (packageName == null || packageName == pendingAuthPackage) return false
+        if (!shouldAuthenticate(context, packageName)) return false
+        pendingAuthPackage = packageName
+        return true
+    }
+
+    /** True while [packageName] is the one the watchdog bounced home for. */
+    @JvmStatic
+    fun isPendingAuth(packageName: String?): Boolean =
+        packageName != null && packageName == pendingAuthPackage
+
+    /** Returns and clears the package the watchdog bounced home for, or null. */
+    @JvmStatic
+    fun consumePendingAuthPackage(): String? {
+        val pkg = pendingAuthPackage
+        pendingAuthPackage = null
+        return pkg
+    }
+
+    /** True when the watchdog accessibility service is enabled in system settings. */
+    @JvmStatic
+    fun isWatchdogEnabled(context: Context): Boolean {
+        val am = context.getSystemService(AccessibilityManager::class.java) ?: return false
+        return am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any {
+                it.resolveInfo.serviceInfo.packageName == context.packageName &&
+                    it.resolveInfo.serviceInfo.name == MorrowaAppLockWatchdogService::class.java.name
+            }
     }
 
     /**

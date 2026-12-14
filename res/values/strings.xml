@@ -168,6 +168,13 @@
     <string name="morrowa_app_lock_no_keyguard">Set up a screen lock in device settings to use app lock</string>
     <string name="morrowa_app_lock_locked_toast">App locked</string>
     <string name="morrowa_app_lock_unlocked_toast">App unlocked</string>
+    <string name="morrowa_app_lock_watchdog_label">Morrowa App Lock</string>
+    <string name="morrowa_app_lock_watchdog_description">Detects when a locked app comes to the foreground (from the recents screen or after the screen turns back on) and asks for authentication. Screen contents are never read.</string>
+    <string name="morrowa_app_lock_watchdog_dialog_title">Enable the App Lock service</string>
+    <string name="morrowa_app_lock_watchdog_dialog_message">Without the accessibility service, locked apps can still be reopened from the recents screen without authentication. Enable “Morrowa App Lock” in Accessibility settings.</string>
+    <string name="morrowa_app_lock_watchdog_dialog_positive">Open settings</string>
+    <string name="morrowa_app_lock_overlay_dialog_title">Allow display over other apps</string>
+    <string name="morrowa_app_lock_overlay_dialog_message">Without this permission, a locked app left open can flash its content for an instant when the device is unlocked. Allow Morrowa to display over other apps so it can hide locked apps before the screen turns back on.</string>
     <!-- Morrowa App Drawer edit mode v2 (docs/Morrowa_AppDrawer_編集モードv2_要件設計.md) -->
     <string name="morrowa_drawer_edit">Edit drawer</string>
     <string name="morrowa_drawer_edit_title">Edit App Drawer</string>

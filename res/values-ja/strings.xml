@@ -235,6 +235,13 @@
     <string name="morrowa_app_lock_no_keyguard">アプリの鍵を使うには、端末の設定で画面ロックを設定してください</string>
     <string name="morrowa_app_lock_locked_toast">鍵をかけました</string>
     <string name="morrowa_app_lock_unlocked_toast">鍵を外しました</string>
+    <string name="morrowa_app_lock_watchdog_label">Morrowa アプリロック</string>
+    <string name="morrowa_app_lock_watchdog_description">鍵をかけたアプリが前面に来たこと(最近使ったアプリからの復帰や画面の再点灯)を検知して認証を求めるために使用します。画面の内容は読み取りません。</string>
+    <string name="morrowa_app_lock_watchdog_dialog_title">アプリロックの監視サービスを有効にしてください</string>
+    <string name="morrowa_app_lock_watchdog_dialog_message">アクセシビリティサービスが無効のままだと、最近使ったアプリ一覧などから認証なしで鍵つきアプリを開けてしまいます。設定で「Morrowa アプリロック」を有効にしてください。</string>
+    <string name="morrowa_app_lock_watchdog_dialog_positive">設定を開く</string>
+    <string name="morrowa_app_lock_overlay_dialog_title">他のアプリの上に重ねて表示を許可してください</string>
+    <string name="morrowa_app_lock_overlay_dialog_message">この権限がないと、鍵つきアプリを開いたままスリープした場合、解錠の瞬間に中身が一瞬見えてしまいます。画面が消えている間に鍵つきアプリを隠せるよう、重ねて表示を許可してください。</string>
     <!-- Morrowa App Drawer 編集モード v2 -->
     <string name="morrowa_drawer_edit">ドロワーを編集</string>
     <string name="morrowa_drawer_edit_title">ドロワーの編集</string>

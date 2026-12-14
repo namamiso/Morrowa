@@ -12,6 +12,7 @@ import android.content.pm.LauncherApps
 import android.content.pm.SuspendDialogInfo
 import android.net.Uri
 import android.os.UserHandle
+import android.provider.Settings
 import android.util.Log
 import android.view.View
 import android.widget.Toast
@@ -178,6 +179,38 @@ class LawnchairShortcut {
                     if (lock) R.string.morrowa_app_lock_locked_toast else R.string.morrowa_app_lock_unlocked_toast,
                     Toast.LENGTH_SHORT,
                 ).show()
+                // Morrowa: without the watchdog accessibility service, Recents and screen-on
+                // resumes bypass the lock entirely, so nag (every time, on lock only) until
+                // it is enabled. The lock itself is set regardless.
+                if (lock && !MorrowaAppLockController.isWatchdogEnabled(launcher)) {
+                    AlertDialog.Builder(launcher)
+                        .setTitle(R.string.morrowa_app_lock_watchdog_dialog_title)
+                        .setMessage(R.string.morrowa_app_lock_watchdog_dialog_message)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.morrowa_app_lock_watchdog_dialog_positive) { _, _ ->
+                            launcher.startActivity(
+                                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                        .show()
+                } else if (lock && !Settings.canDrawOverlays(launcher)) {
+                    // Morrowa: without the overlay permission the sleep cover can't sit below the
+                    // keyguard, and locked-app content flashes for an instant on unlock.
+                    AlertDialog.Builder(launcher)
+                        .setTitle(R.string.morrowa_app_lock_overlay_dialog_title)
+                        .setMessage(R.string.morrowa_app_lock_overlay_dialog_message)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.morrowa_app_lock_watchdog_dialog_positive) { _, _ ->
+                            launcher.startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${launcher.packageName}"),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                        .show()
+                }
             }
         }
     }

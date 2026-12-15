@@ -75,7 +75,11 @@ Claude(MCP)だけ同期サーバー経由。GPL-3.0 のまま。同期サーバ�
    - DB v3 で足す列に `month_days`(毎月鳴らす日の一覧。複数可)を加える。曜日くり返し(`days`)とはどちらか一方。
    - 31日など、その月に無い日は、その月だけ鳴らさない(morrowa の Habit ルールと同じ扱い)。
    - 変える場所: `getTimeOfNextAlarm` の次回計算、`Alarm.isRecurring`、編集画面(曜日の並びの下に日付の選択)、一覧の表示、`firstDayOrder` の並べ替え。
-   - 残る未決: Habit ルールの開始日・終了日を MyClock 側でも持つか(案: 持たない。morrowa がルール変更・アーカイブの時にアラームを書き換える)。
+   - **くり返しの期間(開始日・終了日)も MyClock に持たせる**(同日、ユーザー決定)。列 `start_date` / `end_date` を足す。どちらも空でよい。
+     - 開始日より前の回は鳴らさない。終了日は morrowa の Habit ルールと同じく「その日を含まない」(`habitDay < endDate` の間だけ有効)。
+     - 終了日を過ぎたくり返しアラームは、次回が無いので予約しない。一覧には残し、消すかどうかは依頼元(morrowa)が決める。
+     - 曜日くり返し・毎月くり返しの両方に効く。日付つきの1回きりアラームには使わない。
+     - 変える場所は `getTimeOfNextAlarm`(期間の外の回を飛ばす)と編集画面(期間の入力欄)。
 5. 同期の間隔と許せる遅れ(Todo/Habit の同期計画とまとめて決める)。
 6. MyClock 連携後、morrowa 自身の通知リマインドを残すか(案: MyClock があれば寄せ、なければ今の通知。未達習慣通知は morrowa に残す)。
 
@@ -92,7 +96,7 @@ Claude(MCP)だけ同期サーバー経由。GPL-3.0 のまま。同期サーバ�
 - テストは無い。ビルドは `./gradlew assembleFossDebug`(Gradle 9.8.2、compileSdk 36、JDK 17)。
 
 ### 足す列(DB v3 で一度にまとめて足す)
-`date`、`month_days`、`source`、`external_id`、`uuid`、`updated_at`、鳴り方(`ring_mode`)、自動でオンに戻す設定(`auto_reenable`)、飛ばす期限(`skip_until`)。
+`date`、`month_days`、`start_date`、`end_date`、`source`、`external_id`、`uuid`、`updated_at`、鳴り方(`ring_mode`)、自動でオンに戻す設定(`auto_reenable`)、飛ばす期限(`skip_until`)。
 `uuid` は `ALTER TABLE` の既定値で入れられないので、`onUpgrade` の中で全行に振る。
 
 ### 機能ごとの変更点

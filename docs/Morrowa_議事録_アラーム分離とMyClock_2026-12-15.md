@@ -11,7 +11,7 @@
 |---|---|
 | A. 置き場所 | `namamiso/MyClock`(FossifyOrg/Clock のフォーク) |
 | B. アプリ名 | 「MyClock」。`applicationId` は `app.morrowa.clock`(debug ビルドは `app.morrowa.clock.debug`) |
-| C. 署名の鍵 | morrowa はユーザーの Mac でビルドしている。どの鍵かは未確認(→ 5章) |
+| C. 署名の鍵 | 専用の鍵は作っていない(同日、ユーザー回答)。morrowa も MyClock も Mac のデバッグ鍵(`~/.android/debug.keystore`)で署名する。同じ Mac でビルドすれば `signature` 保護の条件を満たす |
 | D. 体制 | Claude 本体と Claude のサブエージェントで分担・並行。Codex 前提にはしない |
 | E. 鳴り方 | アラームごとに「通知だけ」か「全画面表示」かを選べるようにする |
 | F. Habit のくり返し | 案2。MyClock の曜日くり返しに入れる。「その日達成済みなら鳴らさない」も実装する。さらに MyClock に「くり返しアラームをオフにしたら、次の日に自動でオンへ戻す」選択項目を付ける |
@@ -65,10 +65,12 @@ Claude(MCP)だけ同期サーバー経由。GPL-3.0 のまま。同期サーバ�
 ## 5. 未決事項
 
 1. ~~MyClock の `applicationId`~~ → `app.morrowa.clock` に決定(同日)。コードの置き場(`namespace`)は `org.fossify.clock` のまま固定する。アイコン色を切り替える機能が新しい ID で動くかは実機で要確認(色違いの別名は `org.fossify.clock...` の名前のまま)。
-2. **署名の鍵。** ContentProvider の書き込みを `signature` 保護にするには、morrowa と MyClock が同じ鍵で署名されている必要がある。
+2. ~~署名の鍵~~ → 専用の鍵は無し、両方とも Mac のデバッグ鍵で署名する(同日、ユーザー回答)。以下は経緯。
+   **署名の鍵。** ContentProvider の書き込みを `signature` 保護にするには、morrowa と MyClock が同じ鍵で署名されている必要がある。
    morrowa は、ルートの `build.gradle` がリリース鍵の設定がなければデバッグ鍵で署名する作り。Mac のデバッグ鍵(`~/.android/debug.keystore`)で両方をビルドすれば条件は満たせる。
    Mac で専用のリリース鍵を作っているかどうかを確認する。
-3. **MyClock へ push できない。** Claude の GitHub アプリが `namamiso/MyClock` に入っていない(2026-12-15 時点で再確認、拒否)。
+3. ~~MyClock へ push できない~~ → GitHub アプリに両リポジトリが追加され、push できるようになった(同日)。以下は経緯。
+   **MyClock へ push できない。** Claude の GitHub アプリが `namamiso/MyClock` に入っていない(2026-12-15 時点で再確認、拒否)。
    https://github.com/apps/claude/installations/select_target で対象に加える必要がある。
 4. ~~F(案2)で表せないもの~~ → **MyClock に「毎月◯日」のくり返しを足す**ことに決定(同日、ユーザー決定)。
    morrowa が次の1回を入れ直す案は採らない。
@@ -82,6 +84,7 @@ Claude(MCP)だけ同期サーバー経由。GPL-3.0 のまま。同期サーバ�
      - 変える場所は `getTimeOfNextAlarm`(期間の外の回を飛ばす)と編集画面(期間の入力欄)。
 5. 同期の間隔と許せる遅れ(Todo/Habit の同期計画とまとめて決める)。
 6. MyClock 連携後、morrowa 自身の通知リマインドを残すか(案: MyClock があれば寄せ、なければ今の通知。未達習慣通知は morrowa に残す)。
+   → **案のとおりに実装した(7章)。ユーザーの確認はまだ。**
 
 ## 6. MyClock(Fossify Clock)の調査結果 — どこを変えるか
 
@@ -128,3 +131,47 @@ Claude(MCP)だけ同期サーバー経由。GPL-3.0 のまま。同期サーバ�
 ### 見つけた既存の不具合(本家由来)
 - `IntentHandlerActivity.setNewAlarm`: 既存のアラームをオンにして `finish()` したあと return が無く、新しいアラームも作ってしまう。
 - 10分前通知の予約が全アラーム共通の番号で、最後の 1 件しか残らない。
+
+## 7. 引き継ぎ後の実装結果(2026-12-15、同日)
+
+ビルドできる環境(環境「morrowa」。`dl.google.com` に加えて `jitpack.io` / `www.jitpack.io` を許可)で進めた。
+
+### 検証できたこと
+- morrowa `claude/alarm-modal-ui`: 修正なしで `:assembleLawnWithQuickstepGithubDebug` が通った(4章の「ビルド未確認」は解消)。
+- MyClock: `assembleFossDebug` が通る。次回時刻の計算は単体テスト 12 件(`NextAlarmTimeTest`)が通る。
+- **実機・エミュレータでの動作は未確認。** 通ったのはコンパイル、APK の組み立て、計算の単体テストまで。
+
+### MyClock(ブランチ `claude/myclock-alarm-core`。`claude/myclock-app-id` の上に 2 コミット)
+6章の順番 2〜6 を実装した。
+- **DB v3:** 列 `date` `month_days` `start_date` `end_date` `source` `external_id` `uuid` `updated_at` `ring_mode` `auto_reenable` `skip_until` を一度に追加。
+  `onUpgrade` は段階式(`< 2`、`< 3`)。削除の印は別表 `deleted_alarms`(uuid と削除時刻)。読めない行はログに出す。
+  `month_days` は「日 − 1」ビットの整数。日付は `yyyy-MM-dd` の文字列。
+- **次回時刻:** `getTimeOfNextAlarm(alarm, now)`。日付つき > 毎月 > 曜日 の順でどれか一つ。開始日より前・終了日以降(終了日は含まない)・`skip_until` 以前の回は飛ばす。
+- **飛ばし:** 「次の回を飛ばす」(10分前通知、標準の `DISMISS_ALARM`)は `skip_until` に残す。
+  「オフにしても次の日にオンへ戻す」をオンにしたくり返しアラームは、スイッチを切ると無効にはならず、その日の終わりまで飛ばす。スイッチは「有効かつ飛ばし中でない」時だけオン表示。
+- **鳴り方:** `ring_mode` 0 = 全画面(従来)、1 = 通知だけ(サービスを起こさず、別チャンネルの通知を 1 回。10分前通知も出さない)。
+- **画面:** 編集画面に「毎月」「日付を指定」「開始日」「終了日」「次の日にオンへ戻す」「通知だけ」を追加。一覧に出どころ(「morrowa から」)と飛ばし中・終了の表示。
+- **窓口(morrowa 用):** `providers/AlarmsProvider`。authority は `<applicationId>.alarms`、許可は `<applicationId>.permission.MANAGE_ALARMS`(`signature`)。
+  `/alarms`(`?source=`)、`/alarms/<id>`、`/alarms/external/<source>/<external_id>`。`source` + `external_id` が同じなら追加ではなく変更になる。項目名は `helpers/ExternalAlarms.kt`。
+- **窓口(Tasker 用):** `receivers/ExternalCommandReceiver`。action `app.morrowa.clock.action.ALARM_COMMAND`、extras に `secret`(合言葉)と `command`(`list` / `add` / `update` / `delete`)。
+  合言葉は設定画面「ほかのアプリ」で決める。未設定の間はすべて断る。結果は action `app.morrowa.clock.action.ALARM_RESULT` で返す。
+- **本家由来の不具合を 2 件修正:** `SET_ALARM` で既存アラームをオンにしたあと新しいアラームも作っていた件。10分前通知の予約が全アラーム共通で最後の 1 件しか残らなかった件。
+
+### morrowa(ブランチ `claude/myclock-bridge`。`claude/alarm-modal-ui` の上に 1 コミット)
+- `MyClockBridge.kt` を追加。MyClock が入っていて窓口に届く時は、オンになっている Habit / ToDo のアラームを MyClock へ渡す(`external_id` は `HABIT:<id>` / `TODO:<id>`)。
+  - Habit: 現在のルールをそのまま渡す(毎日・曜日・毎月◯日、開始日・終了日)。今日達成済みなら今日の分を飛ばし、取り消したら戻す。ゴミ箱・アーカイブは MyClock から消す。
+  - ToDo: 予定日があればその日だけ、なければ毎日。ゴミ箱と、予定日が過ぎたものは MyClock から消す。
+  - 違いのある項目だけを書く。鳴り方は作成時だけ「通知だけ」で渡し、あとは MyClock 側での変更を尊重する。
+  - morrowa の DB(habits / habit_rules / habit_completions / todos / alarms)が変わるたびに自動で渡し直す。ランチャー起動時と再起動時にも行う。
+- MyClock へ渡せた時は、morrowa 自身の項目アラームの予約を消す(二重に鳴らさない)。20:00 の未達習慣通知は morrowa に残す。
+- MyClock が無い、または鍵が違って断られた時は、今までどおり morrowa の通知で知らせる。
+- マニフェストに MyClock の許可(本番用と debug 用)を追加。`alarms` 表は残したまま(G)。
+
+### 残っていること
+- 実機確認(両方を同じ Mac でビルドして入れる)。見る点は 4章の項目に加えて、MyClock の一覧に「morrowa から」のアラームが並ぶか、達成で今日の分が止まるか、Tasker から合言葉つきで追加できるか。
+  morrowa を先に入れていて連携しない場合は、MyClock を入れたあとで morrowa を入れ直す(許可は入れた時に与えられるため)。
+- Habit の 1 日の区切りは 4:00 だが、MyClock は 0:00 で日を数える。0:00〜4:00 に鳴らす Habit アラームは、対象日と「今日の分を飛ばす」が 1 日ずれる。未対応。
+- Habit の編集モーダルが頻度を読み込まない・保存しない件(4章)は未着手。
+- アプリのアイコンは Fossify Clock のまま。アイコン色の切り替えは実機で未確認。
+- 同期サーバーと MCP(Todo/Habit の同期とまとめて後で)。
+

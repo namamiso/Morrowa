@@ -55,6 +55,7 @@ import app.morrowa.MorrowaAlarmRescheduler
 import app.morrowa.MorrowaAppLockController
 import app.morrowa.MorrowaNotificationPermission
 import app.morrowa.MorrowaPage
+import app.morrowa.MyClockBridge
 import app.morrowa.MorrowaPageController
 import app.morrowa.MorrowaTransparentItemController
 import app.morrowa.NotificationHelper
@@ -285,6 +286,8 @@ class LawnchairLauncher : QuickstepLauncher() {
             ToDoRepository(this@LawnchairLauncher).deleteOldTodos()
             // Reinstalling or force-stopping the app drops its pending alarms; put them back.
             MorrowaAlarmRescheduler.rescheduleAll(this@LawnchairLauncher)
+            // From here on, every change to habits, ToDos and their alarms is passed on to MyClock.
+            MyClockBridge.startObserving(this@LawnchairLauncher)
         }
         MorrowaNotificationPermission.requestIfNeeded(this)
     }

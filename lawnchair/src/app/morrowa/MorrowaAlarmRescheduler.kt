@@ -29,6 +29,13 @@ object MorrowaAlarmRescheduler {
         val habitRepo = HabitRepository(appContext)
         val todoRepo = ToDoRepository(appContext)
 
+        if (MyClockBridge.syncAll(appContext)) {
+            // MyClock rings the item alarms now; drop our own so that nothing rings twice.
+            cancelAlarms(appContext, alarmRepo.getAllAlarms())
+            AlarmScheduler.scheduleIncompleteHabitNotification(appContext)
+            return
+        }
+
         alarmRepo.getEnabledAlarms().forEach { alarm ->
             val title = when (alarm.targetType) {
                 AlarmRepository.TYPE_HABIT -> habitRepo.getHabitName(alarm.targetId) ?: return@forEach

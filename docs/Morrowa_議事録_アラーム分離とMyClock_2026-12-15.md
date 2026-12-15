@@ -70,8 +70,12 @@ Claude(MCP)だけ同期サーバー経由。GPL-3.0 のまま。同期サーバ�
    Mac で専用のリリース鍵を作っているかどうかを確認する。
 3. **MyClock へ push できない。** Claude の GitHub アプリが `namamiso/MyClock` に入っていない(2026-12-15 時点で再確認、拒否)。
    https://github.com/apps/claude/installations/select_target で対象に加える必要がある。
-4. **F(案2)で表せないもの。** MyClock の曜日くり返しは「毎月◯日」と開始日・終了日を表せない。
-   案: 毎月ルールの Habit だけは、morrowa が「次の1回」を日付つきアラームとして入れ直す。
+4. ~~F(案2)で表せないもの~~ → **MyClock に「毎月◯日」のくり返しを足す**ことに決定(同日、ユーザー決定)。
+   morrowa が次の1回を入れ直す案は採らない。
+   - DB v3 で足す列に `month_days`(毎月鳴らす日の一覧。複数可)を加える。曜日くり返し(`days`)とはどちらか一方。
+   - 31日など、その月に無い日は、その月だけ鳴らさない(morrowa の Habit ルールと同じ扱い)。
+   - 変える場所: `getTimeOfNextAlarm` の次回計算、`Alarm.isRecurring`、編集画面(曜日の並びの下に日付の選択)、一覧の表示、`firstDayOrder` の並べ替え。
+   - 残る未決: Habit ルールの開始日・終了日を MyClock 側でも持つか(案: 持たない。morrowa がルール変更・アーカイブの時にアラームを書き換える)。
 5. 同期の間隔と許せる遅れ(Todo/Habit の同期計画とまとめて決める)。
 6. MyClock 連携後、morrowa 自身の通知リマインドを残すか(案: MyClock があれば寄せ、なければ今の通知。未達習慣通知は morrowa に残す)。
 
@@ -88,7 +92,7 @@ Claude(MCP)だけ同期サーバー経由。GPL-3.0 のまま。同期サーバ�
 - テストは無い。ビルドは `./gradlew assembleFossDebug`(Gradle 9.8.2、compileSdk 36、JDK 17)。
 
 ### 足す列(DB v3 で一度にまとめて足す)
-`date`、`source`、`external_id`、`uuid`、`updated_at`、鳴り方(`ring_mode`)、自動でオンに戻す設定(`auto_reenable`)、飛ばす期限(`skip_until`)。
+`date`、`month_days`、`source`、`external_id`、`uuid`、`updated_at`、鳴り方(`ring_mode`)、自動でオンに戻す設定(`auto_reenable`)、飛ばす期限(`skip_until`)。
 `uuid` は `ALTER TABLE` の既定値で入れられないので、`onUpgrade` の中で全行に振る。
 
 ### 機能ごとの変更点

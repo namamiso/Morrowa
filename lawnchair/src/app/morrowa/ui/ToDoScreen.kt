@@ -48,11 +48,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.morrowa.MorrowaNotificationPermission
 import app.morrowa.ToDoViewModel
 import app.morrowa.data.ToDoEntity
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.flow.flowOf
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -66,7 +68,6 @@ fun ToDoScreen(viewModel: ToDoViewModel) {
     var showAddDialog by remember { mutableStateOf(false) }
     var editingTodo by remember { mutableStateOf<ToDoEntity?>(null) }
     var deletingTodo by remember { mutableStateOf<ToDoEntity?>(null) }
-    var alarmTarget by remember { mutableStateOf<ToDoEntity?>(null) }
     var showTrash by remember { mutableStateOf(false) }
     var localTodos by remember { mutableStateOf(todos) }
     var isReordering by remember { mutableStateOf(false) }
@@ -166,7 +167,6 @@ fun ToDoScreen(viewModel: ToDoViewModel) {
                                             },
                                         ),
                                         onEdit = { editingTodo = todo },
-                                        onAlarmClick = { alarmTarget = todo },
                                         onDelete = { deletingTodo = todo },
                                     )
                                 }
@@ -201,14 +201,21 @@ fun ToDoScreen(viewModel: ToDoViewModel) {
 
         if (showAddDialog || editingTodo != null) {
             val target = editingTodo
+            val ctx = LocalContext.current
+            val storedAlarm by remember(target?.id) {
+                target?.let { viewModel.getAlarmFlow(it.id) } ?: flowOf(null)
+            }.collectAsState(initial = null)
             ToDoEditDialog(
                 initial = target,
-                onSave = { title, memo, scheduledDate ->
+                initialAlarm = storedAlarm,
+                onSave = { title, memo, scheduledDate, alarm ->
                     if (target == null) {
                         viewModel.addTodo(
+                            context = ctx,
                             title = title,
                             memo = memo,
                             scheduledDate = scheduledDate,
+                            alarm = alarm,
                         )
                     } else {
                         viewModel.updateTodo(
@@ -218,6 +225,10 @@ fun ToDoScreen(viewModel: ToDoViewModel) {
                                 scheduledDate = scheduledDate,
                             ),
                         )
+                        viewModel.saveAlarm(ctx, target.id, title, alarm)
+                    }
+                    if (alarm.enabled) {
+                        MorrowaNotificationPermission.requestIfNeeded(ctx)
                     }
                     showAddDialog = false
                     editingTodo = null
@@ -240,28 +251,6 @@ fun ToDoScreen(viewModel: ToDoViewModel) {
                 onDismiss = { deletingTodo = null },
             )
         }
-
-        alarmTarget?.let { todo ->
-            val alarm by viewModel.getAlarmFlow(todo.id).collectAsState(initial = null)
-            val ctx = LocalContext.current
-            AlarmEditDialog(
-                initialHour = alarm?.hour ?: 8,
-                initialMinute = alarm?.minute ?: 0,
-                onSave = { h, m ->
-                    viewModel.setAlarm(ctx, todo.id, todo.title, h, m)
-                    alarmTarget = null
-                },
-                onDelete = if (alarm != null) {
-                    {
-                        viewModel.deleteAlarm(ctx, todo.id)
-                        alarmTarget = null
-                    }
-                } else {
-                    null
-                },
-                onDismiss = { alarmTarget = null },
-            )
-        }
     }
 }
 
@@ -271,7 +260,6 @@ private fun ToDoItem(
     todo: ToDoEntity,
     dragHandleModifier: Modifier,
     onEdit: () -> Unit,
-    onAlarmClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -332,13 +320,6 @@ private fun ToDoItem(
                 onClick = {
                     menuExpanded = false
                     onEdit()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(text = "アラーム設定") },
-                onClick = {
-                    menuExpanded = false
-                    onAlarmClick()
                 },
             )
             DropdownMenuItem(

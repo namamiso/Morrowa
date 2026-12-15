@@ -17,23 +17,35 @@ class AlarmRepository(context: Context) {
 
     suspend fun getAllAlarms(): List<AlarmEntity> = dao.getAllAlarms()
 
-    suspend fun setAlarm(targetType: String, targetId: Long, hour: Int, minute: Int) {
+    /**
+     * Stores the alarm of one ToDo / Habit. A switched-off alarm keeps its row so the
+     * time is remembered; nothing is stored for an item whose alarm was never switched on.
+     */
+    suspend fun saveAlarm(
+        targetType: String,
+        targetId: Long,
+        hour: Int,
+        minute: Int,
+        enabled: Boolean,
+    ) {
         val existing = dao.getAlarm(targetType, targetId)
         if (existing == null) {
+            if (!enabled) return
             dao.insert(
                 AlarmEntity(
                     targetType = targetType,
                     targetId = targetId,
                     hour = hour,
                     minute = minute,
+                    isEnabled = true,
                 ),
             )
-        } else {
+        } else if (existing.hour != hour || existing.minute != minute || existing.isEnabled != enabled) {
             dao.update(
                 existing.copy(
                     hour = hour,
                     minute = minute,
-                    isEnabled = true,
+                    isEnabled = enabled,
                     updatedAt = System.currentTimeMillis(),
                 ),
             )

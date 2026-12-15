@@ -67,7 +67,8 @@ object AlarmScheduler {
 
     private fun scheduleExact(am: AlarmManager, triggerAt: Long, pi: PendingIntent) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
-            am.setWindow(AlarmManager.RTC_WAKEUP, triggerAt, 5 * 60 * 1000L, pi)
+            // Inexact, but unlike setWindow it still fires while the device is dozing.
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
         } else {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
         }

@@ -10,6 +10,7 @@ import app.morrowa.data.HabitCompletionEntity
 import app.morrowa.data.HabitEntity
 import app.morrowa.data.HabitRepository
 import app.morrowa.data.HabitRuleEntity
+import app.morrowa.ui.AlarmDraft
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -141,28 +142,33 @@ class HabitViewModel(
     fun getAlarmFlow(habitId: Long): Flow<AlarmEntity?> =
         alarmRepository.getAlarmFlow(AlarmRepository.TYPE_HABIT, habitId)
 
-    fun setAlarm(context: Context, habitId: Long, habitName: String, hour: Int, minute: Int) {
-        viewModelScope.launch {
-            alarmRepository.setAlarm(AlarmRepository.TYPE_HABIT, habitId, hour, minute)
+    /** Applies the alarm part of the edit modal: store it, then arm or cancel the schedule. */
+    fun saveAlarm(context: Context, habitId: Long, habitName: String, alarm: AlarmDraft) {
+        viewModelScope.launch { applyAlarm(context, habitId, habitName, alarm) }
+    }
+
+    private suspend fun applyAlarm(context: Context, habitId: Long, habitName: String, alarm: AlarmDraft) {
+        val appContext = context.applicationContext
+        alarmRepository.saveAlarm(
+            AlarmRepository.TYPE_HABIT,
+            habitId,
+            alarm.hour,
+            alarm.minute,
+            alarm.enabled,
+        )
+        val requestCode = AlarmScheduler.alarmRequestCode(AlarmRepository.TYPE_HABIT, habitId)
+        if (alarm.enabled) {
             AlarmScheduler.scheduleAlarm(
-                context = context,
-                alarmId = AlarmScheduler.alarmRequestCode(AlarmRepository.TYPE_HABIT, habitId),
+                context = appContext,
+                alarmId = requestCode,
                 targetType = AlarmRepository.TYPE_HABIT,
                 targetId = habitId,
                 title = habitName,
-                hour = hour,
-                minute = minute,
+                hour = alarm.hour,
+                minute = alarm.minute,
             )
-        }
-    }
-
-    fun deleteAlarm(context: Context, habitId: Long) {
-        viewModelScope.launch {
-            alarmRepository.deleteAlarm(AlarmRepository.TYPE_HABIT, habitId)
-            AlarmScheduler.cancelAlarm(
-                context,
-                AlarmScheduler.alarmRequestCode(AlarmRepository.TYPE_HABIT, habitId),
-            )
+        } else {
+            AlarmScheduler.cancelAlarm(appContext, requestCode)
         }
     }
 
@@ -178,15 +184,18 @@ class HabitViewModel(
         ruleType: String,
         weekdays: List<Int>,
         monthDays: List<Int>,
+        context: Context,
+        alarm: AlarmDraft,
     ) {
         viewModelScope.launch {
-            repository.addHabit(
+            val habitId = repository.addHabit(
                 name = name,
                 memo = memo,
                 ruleType = ruleType,
                 weekdays = weekdays,
                 monthDays = monthDays,
             )
+            applyAlarm(context, habitId, name, alarm)
         }
     }
 

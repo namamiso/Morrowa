@@ -3,6 +3,7 @@ package app.morrowa.data
 import android.content.Context
 import androidx.room.withTransaction
 import app.morrowa.HabitDay
+import app.morrowa.HabitFrequency
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
 
@@ -19,6 +20,17 @@ class HabitRepository(context: Context) {
     fun getDeletedHabits(): Flow<List<HabitEntity>> = dao.getDeletedHabits()
 
     suspend fun getHabitName(habitId: Long): String? = dao.getHabit(habitId)?.name
+
+    suspend fun getHabit(habitId: Long): HabitEntity? = dao.getHabit(habitId)
+
+    /** Ids of the habits whose rule makes [habitDay] a day to do them. */
+    suspend fun getTargetHabitIds(habitDay: String): Set<Long> =
+        dao.getAllRules()
+            .filter { HabitFrequency.isTargetDay(it, habitDay) }
+            .mapTo(mutableSetOf()) { it.habitId }
+
+    suspend fun isCompleted(habitId: Long, habitDay: String): Boolean =
+        dao.getCompletion(habitId, habitDay) != null
 
     suspend fun addHabit(
         name: String,

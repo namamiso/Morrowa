@@ -60,10 +60,12 @@ import app.morrowa.HabitDay
 import app.morrowa.HabitFrequency
 import app.morrowa.HabitViewModel
 import app.morrowa.MorrowaBackupActivity
+import app.morrowa.MorrowaNotificationPermission
 import app.morrowa.data.HabitEntity
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -98,7 +100,6 @@ fun HabitScreen(viewModel: HabitViewModel) {
     var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
     var confirmAction by remember { mutableStateOf<ConfirmAction?>(null) }
     var selectedHabitId by remember { mutableStateOf<Long?>(null) }
-    var alarmTarget by remember { mutableStateOf<HabitEntity?>(null) }
     var showTrash by remember { mutableStateOf(false) }
     var localHabits by remember { mutableStateOf(habits) }
     var isReordering by remember { mutableStateOf(false) }
@@ -268,7 +269,6 @@ fun HabitScreen(viewModel: HabitViewModel) {
                                                 }
                                             },
                                             onEdit = { editingHabit = habit },
-                                            onAlarmClick = { alarmTarget = habit },
                                             onArchive = {
                                                 confirmAction = ConfirmAction(
                                                     habit = habit,
@@ -361,9 +361,14 @@ fun HabitScreen(viewModel: HabitViewModel) {
 
         if (showAddDialog || editingHabit != null) {
             val target = editingHabit
+            val ctx = LocalContext.current
+            val storedAlarm by remember(target?.id) {
+                target?.let { viewModel.getAlarmFlow(it.id) } ?: flowOf(null)
+            }.collectAsState(initial = null)
             HabitEditDialog(
                 initial = target,
-                onSave = { name, memo, ruleType, weekdays, monthDays ->
+                initialAlarm = storedAlarm,
+                onSave = { name, memo, ruleType, weekdays, monthDays, alarm ->
                     if (target == null) {
                         viewModel.addHabit(
                             name = name,
@@ -371,9 +376,15 @@ fun HabitScreen(viewModel: HabitViewModel) {
                             ruleType = ruleType,
                             weekdays = weekdays,
                             monthDays = monthDays,
+                            context = ctx,
+                            alarm = alarm,
                         )
                     } else {
                         viewModel.updateHabit(target.copy(name = name, memo = memo))
+                        viewModel.saveAlarm(ctx, target.id, name, alarm)
+                    }
+                    if (alarm.enabled) {
+                        MorrowaNotificationPermission.requestIfNeeded(ctx)
                     }
                     showAddDialog = false
                     editingHabit = null
@@ -397,28 +408,6 @@ fun HabitScreen(viewModel: HabitViewModel) {
                     confirmAction = null
                 },
                 onDismiss = { confirmAction = null },
-            )
-        }
-
-        alarmTarget?.let { habit ->
-            val alarm by viewModel.getAlarmFlow(habit.id).collectAsState(initial = null)
-            val ctx = LocalContext.current
-            AlarmEditDialog(
-                initialHour = alarm?.hour ?: 8,
-                initialMinute = alarm?.minute ?: 0,
-                onSave = { h, m ->
-                    viewModel.setAlarm(ctx, habit.id, habit.name, h, m)
-                    alarmTarget = null
-                },
-                onDelete = if (alarm != null) {
-                    {
-                        viewModel.deleteAlarm(ctx, habit.id)
-                        alarmTarget = null
-                    }
-                } else {
-                    null
-                },
-                onDismiss = { alarmTarget = null },
             )
         }
     }
@@ -474,7 +463,6 @@ private fun HabitItem(
     onToggle: () -> Unit,
     onCalendarClick: () -> Unit,
     onEdit: () -> Unit,
-    onAlarmClick: () -> Unit,
     onArchive: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -581,13 +569,6 @@ private fun HabitItem(
                 onClick = {
                     menuExpanded = false
                     onEdit()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(text = "アラーム設定") },
-                onClick = {
-                    menuExpanded = false
-                    onAlarmClick()
                 },
             )
             DropdownMenuItem(

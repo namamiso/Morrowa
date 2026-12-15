@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.morrowa.data.AlarmEntity
 import app.morrowa.data.AlarmRepository
 import app.morrowa.data.ToDoEntity
+import app.morrowa.ui.AlarmDraft
 import app.morrowa.data.ToDoRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,9 +33,10 @@ class ToDoViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = emptyList(),
         )
 
-    fun addTodo(title: String, memo: String, scheduledDate: Long?) {
+    fun addTodo(context: Context, title: String, memo: String, scheduledDate: Long?, alarm: AlarmDraft) {
         viewModelScope.launch {
-            repository.addTodo(title = title, memo = memo, scheduledDate = scheduledDate)
+            val todoId = repository.addTodo(title = title, memo = memo, scheduledDate = scheduledDate)
+            applyAlarm(context, todoId, title, alarm)
         }
     }
 
@@ -53,28 +55,33 @@ class ToDoViewModel(application: Application) : AndroidViewModel(application) {
     fun getAlarmFlow(todoId: Long): Flow<AlarmEntity?> =
         alarmRepository.getAlarmFlow(AlarmRepository.TYPE_TODO, todoId)
 
-    fun setAlarm(context: Context, todoId: Long, todoTitle: String, hour: Int, minute: Int) {
-        viewModelScope.launch {
-            alarmRepository.setAlarm(AlarmRepository.TYPE_TODO, todoId, hour, minute)
+    /** Applies the alarm part of the edit modal: store it, then arm or cancel the schedule. */
+    fun saveAlarm(context: Context, todoId: Long, todoTitle: String, alarm: AlarmDraft) {
+        viewModelScope.launch { applyAlarm(context, todoId, todoTitle, alarm) }
+    }
+
+    private suspend fun applyAlarm(context: Context, todoId: Long, todoTitle: String, alarm: AlarmDraft) {
+        val appContext = context.applicationContext
+        alarmRepository.saveAlarm(
+            AlarmRepository.TYPE_TODO,
+            todoId,
+            alarm.hour,
+            alarm.minute,
+            alarm.enabled,
+        )
+        val requestCode = AlarmScheduler.alarmRequestCode(AlarmRepository.TYPE_TODO, todoId)
+        if (alarm.enabled) {
             AlarmScheduler.scheduleAlarm(
-                context = context,
-                alarmId = AlarmScheduler.alarmRequestCode(AlarmRepository.TYPE_TODO, todoId),
+                context = appContext,
+                alarmId = requestCode,
                 targetType = AlarmRepository.TYPE_TODO,
                 targetId = todoId,
                 title = todoTitle,
-                hour = hour,
-                minute = minute,
+                hour = alarm.hour,
+                minute = alarm.minute,
             )
-        }
-    }
-
-    fun deleteAlarm(context: Context, todoId: Long) {
-        viewModelScope.launch {
-            alarmRepository.deleteAlarm(AlarmRepository.TYPE_TODO, todoId)
-            AlarmScheduler.cancelAlarm(
-                context,
-                AlarmScheduler.alarmRequestCode(AlarmRepository.TYPE_TODO, todoId),
-            )
+        } else {
+            AlarmScheduler.cancelAlarm(appContext, requestCode)
         }
     }
 

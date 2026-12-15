@@ -14,6 +14,8 @@ class ToDoRepository(context: Context) {
 
     suspend fun getTodoTitle(todoId: Long): String? = dao.getTodo(todoId)?.title
 
+    suspend fun getTodo(todoId: Long): ToDoEntity? = dao.getTodo(todoId)
+
     suspend fun addTodo(title: String, memo: String, scheduledDate: Long?): Long {
         val now = System.currentTimeMillis()
         return dao.insert(

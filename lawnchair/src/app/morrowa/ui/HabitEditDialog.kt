@@ -31,17 +31,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.morrowa.HabitFrequency
+import app.morrowa.data.AlarmEntity
 import app.morrowa.data.HabitEntity
 
 @Composable
 fun HabitEditDialog(
     initial: HabitEntity? = null,
+    initialAlarm: AlarmEntity? = null,
     onSave: (
         name: String,
         memo: String,
         ruleType: String,
         weekdays: List<Int>,
         monthDays: List<Int>,
+        alarm: AlarmDraft,
     ) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -50,6 +53,10 @@ fun HabitEditDialog(
     var ruleType by remember(initial?.id) { mutableStateOf(HabitFrequency.RULE_DAILY) }
     var weekdays by remember(initial?.id) { mutableStateOf(emptySet<Int>()) }
     var monthDays by remember(initial?.id) { mutableStateOf(emptySet<Int>()) }
+    // Keyed on the stored row so the draft fills in once the alarm has loaded.
+    var alarm by remember(initial?.id, initialAlarm?.id, initialAlarm?.updatedAt) {
+        mutableStateOf(initialAlarm.toDraft())
+    }
 
     val canSave = name.trim().isNotEmpty() &&
         when (ruleType) {
@@ -70,6 +77,7 @@ fun HabitEditDialog(
                         ruleType,
                         weekdays.sorted(),
                         monthDays.sorted(),
+                        alarm,
                     )
                 },
             ) {
@@ -140,6 +148,8 @@ fun HabitEditDialog(
                         },
                     )
                 }
+
+                AlarmSection(draft = alarm, onChange = { alarm = it })
             }
         },
     )

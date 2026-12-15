@@ -51,8 +51,9 @@ import app.lawnchair.ui.popup.LawnchairShortcut
 import app.lawnchair.util.getThemedIconPacksInstalled
 import app.lawnchair.util.unsafeLazy
 import app.lawnchair.views.LawnchairFloatingSurfaceView
-import app.morrowa.AlarmScheduler
+import app.morrowa.MorrowaAlarmRescheduler
 import app.morrowa.MorrowaAppLockController
+import app.morrowa.MorrowaNotificationPermission
 import app.morrowa.MorrowaPage
 import app.morrowa.MorrowaPageController
 import app.morrowa.MorrowaTransparentItemController
@@ -282,8 +283,10 @@ class LawnchairLauncher : QuickstepLauncher() {
         lifecycleScope.launch(Dispatchers.IO) {
             HabitRepository(this@LawnchairLauncher).deleteOldHabits()
             ToDoRepository(this@LawnchairLauncher).deleteOldTodos()
+            // Reinstalling or force-stopping the app drops its pending alarms; put them back.
+            MorrowaAlarmRescheduler.rescheduleAll(this@LawnchairLauncher)
         }
-        AlarmScheduler.scheduleIncompleteHabitNotification(this)
+        MorrowaNotificationPermission.requestIfNeeded(this)
     }
 
     override fun onNewIntent(intent: Intent?) {

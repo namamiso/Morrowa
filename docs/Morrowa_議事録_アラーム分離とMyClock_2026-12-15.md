@@ -10,7 +10,7 @@
 | 議題 | 決定 |
 |---|---|
 | A. 置き場所 | `namamiso/MyClock`(FossifyOrg/Clock のフォーク) |
-| B. アプリ名 | 「MyClock」。`applicationId` は未決(→ 5章) |
+| B. アプリ名 | 「MyClock」。`applicationId` は `app.morrowa.clock`(debug ビルドは `app.morrowa.clock.debug`) |
 | C. 署名の鍵 | morrowa はユーザーの Mac でビルドしている。どの鍵かは未確認(→ 5章) |
 | D. 体制 | Claude 本体と Claude のサブエージェントで分担・並行。Codex 前提にはしない |
 | E. 鳴り方 | アラームごとに「通知だけ」か「全画面表示」かを選べるようにする |
@@ -64,7 +64,7 @@ Claude(MCP)だけ同期サーバー経由。GPL-3.0 のまま。同期サーバ�
 
 ## 5. 未決事項
 
-1. **MyClock の `applicationId`。** 一度実機に入れて使い始めると、変えた時点で別アプリ扱いになりデータを引き継げない。候補: `app.morrowa.clock` / `io.github.namamiso.myclock` など。
+1. ~~MyClock の `applicationId`~~ → `app.morrowa.clock` に決定(同日)。コードの置き場(`namespace`)は `org.fossify.clock` のまま固定する。アイコン色を切り替える機能が新しい ID で動くかは実機で要確認(色違いの別名は `org.fossify.clock...` の名前のまま)。
 2. **署名の鍵。** ContentProvider の書き込みを `signature` 保護にするには、morrowa と MyClock が同じ鍵で署名されている必要がある。
    morrowa は、ルートの `build.gradle` がリリース鍵の設定がなければデバッグ鍵で署名する作り。Mac のデバッグ鍵(`~/.android/debug.keystore`)で両方をビルドすれば条件は満たせる。
    Mac で専用のリリース鍵を作っているかどうかを確認する。
